@@ -35,7 +35,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { StatsSheet } from "./components/StatsSheet";
 import { SettleSummary } from "./components/SettleSummary";
 import { PushSummary } from "./components/PushSummary";
-import { PeopleSheet } from "./components/PeopleSheet";
+import { SettingsSheet } from "./components/SettingsSheet";
 import { Toast } from "./components/Toast";
 import { Roti } from "./components/icons";
 
@@ -72,6 +72,7 @@ export default function App() {
     weeks,
     entries,
     users,
+    price,
     allEntries,
     logs,
     loading,
@@ -99,7 +100,7 @@ export default function App() {
   const [editing, setEditing] = useState<Entry | null>(null);
   const [busy, setBusy] = useState(false);
   const [showStats, setShowStats] = useState(false);
-  const [showPeople, setShowPeople] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const busyRef = useRef(false);
   const pushPayerRef = useRef<string | null>(null);
 
@@ -320,6 +321,8 @@ export default function App() {
     }
     const payload = {
       exported_at: new Date().toISOString(),
+      // The price new adds were using at export time. Each entry carries its own.
+      price,
       weeks,
       users,
       entries: [...entries, ...paid],
@@ -385,7 +388,7 @@ export default function App() {
           userName={user}
           onExport={exportJSON}
           onRefresh={load}
-          onPeopleClick={() => setShowPeople(true)}
+          onSettingsClick={() => setShowSettings(true)}
           onUserClick={() =>
             setConfirm({
               title: "Signed in as " + cap(user),
@@ -446,7 +449,14 @@ export default function App() {
               }
             />
 
-            <AddForm entries={entries} weeks={weeks} users={users} busy={busy} onAdd={handleAdd} />
+            <AddForm
+              entries={entries}
+              weeks={weeks}
+              users={users}
+              price={price}
+              busy={busy}
+              onAdd={handleAdd}
+            />
 
             {shown.length === 0 && paidCount === 0 ? (
               <div className="empty">
@@ -568,15 +578,17 @@ export default function App() {
         <StatsSheet entries={allEntries} users={users} onClose={() => setShowStats(false)} />
       )}
 
-      {showPeople && user && (
-        <PeopleSheet
+      {showSettings && user && (
+        <SettingsSheet
           users={users}
+          price={price}
           actor={user}
           busy={busy}
           deviceId={device}
-          onClose={() => setShowPeople(false)}
+          onClose={() => setShowSettings(false)}
           onChanged={load}
           onError={flash}
+          onNotice={flash}
           notify={notify}
         />
       )}

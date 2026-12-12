@@ -1,5 +1,5 @@
 import { cap } from "../lib/util";
-import { IcDownload, IcPeople, IcRefresh, Roti } from "./icons";
+import { IcDownload, IcGear, IcRefresh, Roti } from "./icons";
 
 interface Props {
   loading: boolean;
@@ -7,7 +7,7 @@ interface Props {
   onExport: () => void;
   onRefresh: () => void;
   onUserClick: () => void;
-  onPeopleClick: () => void;
+  onSettingsClick: () => void;
 }
 
 export function Header({
@@ -16,7 +16,7 @@ export function Header({
   onExport,
   onRefresh,
   onUserClick,
-  onPeopleClick,
+  onSettingsClick,
 }: Props) {
   return (
     <header className="hdr">
@@ -27,8 +27,8 @@ export function Header({
         </div>
       </div>
       <div className="hdr-r">
-        <button className="icon-btn" onClick={onPeopleClick} aria-label="People">
-          <IcPeople className="ic" />
+        <button className="icon-btn" onClick={onSettingsClick} aria-label="Settings">
+          <IcGear className="ic" />
         </button>
         <button className="icon-btn" onClick={onExport} aria-label="Download backup">
           <IcDownload className="ic" />

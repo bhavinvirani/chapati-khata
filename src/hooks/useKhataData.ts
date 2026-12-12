@@ -3,6 +3,7 @@ import type { Entry, LogRow, Settlement, User, Week, WeekView } from "../types";
 import * as db from "../lib/db";
 import { ensureAuth } from "../lib/supabase";
 import { round2 } from "../lib/util";
+import { DEFAULT_PRICE } from "../config";
 
 export function useKhataData(onBooted: () => void | Promise<void>) {
   const [weeks, setWeeks] = useState<Week[]>([]);
@@ -12,6 +13,8 @@ export function useKhataData(onBooted: () => void | Promise<void>) {
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [hasMoreLogs, setHasMoreLogs] = useState(true);
+  // What the group saved in Settings; null until somebody has.
+  const [savedPrice, setSavedPrice] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -33,6 +36,7 @@ export function useKhataData(onBooted: () => void | Promise<void>) {
       setUsers(data.users);
       setLogs(data.logs);
       setSettlements(data.settlements);
+      setSavedPrice(data.price);
       setHasMoreLogs(data.logs.length >= db.LOG_PAGE);
       setOffline(false);
 
@@ -190,6 +194,8 @@ export function useKhataData(onBooted: () => void | Promise<void>) {
   return {
     weeks,
     entries,
+    // The price a bare count in the add box costs right now.
+    price: savedPrice ?? DEFAULT_PRICE,
     users,
     allEntries,
     logs,

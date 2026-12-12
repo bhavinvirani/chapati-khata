@@ -15,7 +15,7 @@ export interface User {
   in_split: boolean; // appears in the split composer
   can_login: boolean; // passes the gate
   created_at: string; // ISO timestamp — also the composer's row order
-  splitwise_email: string | null; // what's typed in the People sheet
+  splitwise_email: string | null; // what's typed in the Settings sheet
   splitwise_user_id: string | null; // resolved id from the last successful link check — a UI hint only, never trusted at push time
 }
 
@@ -65,7 +65,8 @@ export type LogAction =
   | "user_login_on"
   | "user_login_off"
   | "splitwise_push"
-  | "splitwise_unpush";
+  | "splitwise_unpush"
+  | "price";
 
 export interface LogRow {
   id: string;

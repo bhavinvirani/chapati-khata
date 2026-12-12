@@ -13,7 +13,7 @@ function wasDismissed(): boolean {
 }
 
 /**
- * Drives the notification opt-in, for both the banner and the People sheet's
+ * Drives the notification opt-in, for both the banner and the Settings sheet's
  * toggle. Owned by App and passed to both, so turning notifications on in one
  * place is immediately true in the other.
  *
@@ -111,7 +111,7 @@ export function usePushNotifications(userName: string | null, deviceId: string) 
   // app. So `supported` is false there, and gating the UI on it alone would
   // hide the one message that device needs: add this to your Home Screen.
   // `needsHomeScreen` is therefore its own way in, for the banner and for the
-  // People sheet's row alike.
+  // Settings sheet's row alike.
   const available = configured && (supported || needsHomeScreen);
 
   // Nothing to offer when it cannot work here at all, is already on, was

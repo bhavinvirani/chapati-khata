@@ -117,7 +117,7 @@ describe("registry integrity", () => {
   });
 
   it("looks settings up by id", () => {
-    expect(settingById("default-price").label).toBe("Default price per chapati");
+    expect(settingById("default-price").label).toBe("Starting price per chapati");
     expect(settingById("nope")).toBeUndefined();
   });
 });

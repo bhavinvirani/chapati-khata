@@ -5,6 +5,7 @@ import type { SplitwisePerson } from "./splitwise";
 import type { PushKeys } from "./push";
 import type { Entry, LogAction, LogRow, Settlement, User, Week } from "../types";
 import { cap, money, normalizeName } from "./util";
+import { describePrice } from "./logtext";
 import { SPLITWISE_CATEGORY_NAME, SPLITWISE_CURRENCY } from "../config";
 
 // This module owns every read/write. The rest of the app never talks to
@@ -51,24 +52,30 @@ export const LOG_PAGE = 20;
 // an entry that lost them without a second query.
 const SELECT_ENTRY = "*, entry_shares(*)";
 
-/** Fetch all weeks and users (both tiny), unpaid entries, first page of logs. */
+/**
+ * Fetch all weeks and users (both tiny), unpaid entries, first page of logs,
+ * and the group's price. `price` is null until someone saves one in Settings.
+ */
 export async function loadActive(): Promise<{
   weeks: Week[];
   entries: Entry[];
   users: User[];
   logs: LogRow[];
   settlements: Settlement[];
+  price: number | null;
 }> {
   // Independent queries — run them together.
-  const [w, l, users, s] = await Promise.all([
+  const [w, l, users, s, p] = await Promise.all([
     supabase.from("weeks").select("*"),
     supabase.from("logs").select("*").order("ts", { ascending: false }).limit(LOG_PAGE),
     loadUsers(),
     supabase.from("settlements").select("*"),
+    supabase.from("settings").select("price").maybeSingle(),
   ]);
   if (w.error) fail("load weeks", w.error);
   if (l.error) fail("load logs", l.error);
   if (s.error) fail("load settlements", s.error);
+  if (p.error) fail("load settings", p.error);
   const weeks = (w.data ?? []) as Week[];
 
   // Entries depend on weeks result — fetch only for unpaid weeks.
@@ -86,6 +93,8 @@ export async function loadActive(): Promise<{
     users,
     logs: (l.data ?? []) as LogRow[],
     settlements: (s.data ?? []) as Settlement[],
+    // numeric columns can arrive as strings depending on the client; coerce.
+    price: p.data ? Number(p.data.price) : null,
   };
 }
 
@@ -127,7 +136,7 @@ export async function validateAccess(
   return data as { ok: boolean; error?: string };
 }
 
-/** Everyone on the list — the split composer and People sheet both need it. */
+/** Everyone on the list — the split composer and Settings sheet both need it. */
 export async function loadUsers(): Promise<User[]> {
   const { data, error } = await supabase.from("users").select("*").order("created_at");
   if (error) fail("loadUsers", error);
@@ -401,6 +410,31 @@ export async function reopenWeek(week: Week, actor: string, deviceId: string): P
     }
     await logAction({ actor, action: "reopen", week_start: weekId, device_id: deviceId });
   }
+}
+
+// ── settings ──
+
+/**
+ * Set the group's price per chapati. Only adds made after this use it: every
+ * stored entry keeps its own `rate`. `before` is the price the app was showing,
+ * for the log.
+ */
+export async function setPrice(
+  before: number,
+  after: number,
+  actor: string,
+  deviceId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("settings")
+    .upsert({ id: true, price: after, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) fail("setPrice", error);
+  await logAction({
+    actor,
+    action: "price",
+    detail: describePrice(before, after),
+    device_id: deviceId,
+  });
 }
 
 // ── people ──
@@ -680,6 +714,7 @@ export function subscribeChanges(onChange: () => void): () => void {
     .on("postgres_changes", { event: "*", schema: "public", table: "entry_shares" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "users" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "settlements" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, onChange)
     .subscribe();
   return () => {
     supabase.removeChannel(channel);

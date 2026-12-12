@@ -3,7 +3,6 @@ import type { Entry, User } from "../types";
 import type { Alloc, ShareInput } from "../lib/split";
 import { buildShares, remaining } from "../lib/split";
 import { splitMembers } from "../lib/people";
-import { DEFAULT_PRICE } from "../config";
 import { dayLabel, money, parseQty, round2, sanitizeQty } from "../lib/util";
 import { IcTrash, IcX } from "./icons";
 import { SplitEditor } from "./SplitEditor";
@@ -21,9 +20,9 @@ interface Props {
 }
 
 export function EditSheet({ entry, users, busy, onClose, onSave, onDelete }: Props) {
-  const [qtyRaw, setQtyRaw] = useState(
-    entry.rate === DEFAULT_PRICE ? String(entry.qty) : `${entry.qty}x${entry.rate}`,
-  );
+  // A bare count keeps this entry's own rate (see `parseQty` below), so the box
+  // starts as just the count and the rate line under it shows the price.
+  const [qtyRaw, setQtyRaw] = useState(String(entry.qty));
   const [note, setNote] = useState(entry.note ?? "");
   const [askDel, setAskDel] = useState(false);
   const [rows, setRows] = useState<Alloc>(() => {
@@ -69,7 +68,10 @@ export function EditSheet({ entry, users, busy, onClose, onSave, onDelete }: Pro
     return Object.fromEntries(Object.entries(rows).filter(([id]) => ids.has(id)));
   }, [rows, members]);
 
-  const parsed = parseQty(qtyRaw);
+  // Priced at the entry's own rate, not the group's current price: editing an
+  // add logged before a price change must not quietly re-price it. Typing
+  // `6x0.6` is how to re-price one on purpose.
+  const parsed = parseQty(qtyRaw, entry.rate);
   const total = parsed?.qty ?? 0;
   const sharers = useMemo(() => {
     const ids = members.map((m) => m.id);

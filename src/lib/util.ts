@@ -1,4 +1,4 @@
-import { CURRENCY, DEFAULT_PRICE } from "../config";
+import { CURRENCY } from "../config";
 
 // ── money ──
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -82,16 +82,21 @@ export function stamp(iso: string): string {
   return `${MON[d.getMonth()]} ${d.getDate()} · ${h}:${m} ${ap}`;
 }
 
-// ── add-box parsing: "5" -> 5 @ default ; "50x0.75" -> 50 @ 0.75 ──
+// ── add-box parsing: "5" -> 5 @ price ; "50x0.75" -> 50 @ 0.75 ──
 export interface ParsedQty {
   qty: number;
   price: number;
 }
-export function parseQty(raw: string): ParsedQty | null {
+/**
+ * `price` is what a bare count costs: the group's current price in the add
+ * form, but the entry's own stored rate in the edit sheet, so that editing an
+ * old entry never quietly re-prices it.
+ */
+export function parseQty(raw: string, price: number): ParsedQty | null {
   const s = raw.trim().toLowerCase();
   if (/^\d+$/.test(s)) {
     const q = parseInt(s, 10);
-    return q > 0 ? { qty: q, price: DEFAULT_PRICE } : null;
+    return q > 0 ? { qty: q, price } : null;
   }
   const m = s.match(/^(\d+)x(\d+(?:\.\d+)?)$/);
   if (m) {
@@ -118,4 +123,37 @@ export function sanitizeQty(v: string): string {
     after = after.slice(0, dot + 1) + after.slice(dot + 1).replace(/\./g, "");
   }
   return before + "x" + after;
+}
+
+// ── the group's price per chapati, typed in Settings ──
+
+/** Exclusive upper bound: `settings.price` is numeric(10,4). */
+const PRICE_MAX = 1_000_000;
+
+/**
+ * A price the `settings` table will accept, or null. Up to four decimals,
+ * matching the column, and nothing `parseFloat` would half-read ("1e3", "2abc").
+ */
+export function parsePrice(raw: string): number | null {
+  const s = raw.trim();
+  if (!/^(\d+\.?\d{0,4}|\.\d{1,4})$/.test(s)) return null;
+  const p = parseFloat(s);
+  return p > 0 && p < PRICE_MAX ? p : null;
+}
+
+/** A saved price as the price box shows it: "0.50", or "0.125" if it has more. */
+export function priceText(p: number): string {
+  return round2(p) === p ? p.toFixed(2) : String(p);
+}
+
+/** Restrict the price box to digits, one dot, and four decimals after it. */
+export function sanitizePrice(v: string): string {
+  const s = v.replace(/[^0-9.]/g, "");
+  const dot = s.indexOf(".");
+  if (dot === -1) return s;
+  const decimals = s
+    .slice(dot + 1)
+    .replace(/\./g, "")
+    .slice(0, 4);
+  return s.slice(0, dot + 1) + decimals;
 }

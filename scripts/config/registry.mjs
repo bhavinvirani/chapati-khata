@@ -4,7 +4,7 @@ import { generateVapidKeys, randomSecret } from "./vapid.mjs";
 export const WIZARD_STEPS = [
   { n: 1, title: "Connect your Supabase project" },
   { n: 2, title: "Set the sign-in code" },
-  { n: 3, title: "Set your group's price and currency" },
+  { n: 3, title: "Set your group's starting price and currency" },
   { n: 4, title: "Deploy credentials" },
   { n: 5, title: "Connect Splitwise (optional)" },
   { n: 6, title: "Turn on push notifications (optional)" },
@@ -58,8 +58,8 @@ export const SETTINGS = [
   },
   {
     id: "default-price",
-    label: "Default price per chapati",
-    help: "Applies to every entry. A day at a different rate is typed in the add box as `50x0.75` instead.",
+    label: "Starting price per chapati",
+    help: "Used until someone sets a price in the app's Settings sheet; after that, change it there. A one-off rate is typed in the add box as `50x0.75`.",
     targets: [{ surface: "config-file", key: "DEFAULT_PRICE" }],
     validate: v.positiveNumber,
     obtain: null,

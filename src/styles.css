@@ -302,6 +302,10 @@ html, body, #root{ min-height:100%; }
 .ppl-device-t{ display:block; font-size:13.5px; font-weight:600; color:var(--ink); }
 .ppl-device-s{ display:block; font-size:11.5px; color:var(--faint); margin-top:1px; }
 .ppl-legend{ display:flex; justify-content:flex-end; gap:22px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); padding-right:44px; margin-bottom:6px; }
+.ppl-legend-t{ margin-right:auto; }
+.set-price{ margin-bottom:18px; }
+.set-price .fld-l{ margin-top:0; }
+.set-price-err{ color:var(--brick); font-size:12.5px; margin-top:7px; }
 .ppl{ list-style:none; padding:0; display:flex; flex-direction:column; }
 .ppl-row{ display:flex; flex-direction:column; gap:6px; padding:9px 0; border-top:1px dashed var(--line); }
 .ppl-row-main{ display:flex; align-items:center; gap:18px; min-height:44px; }

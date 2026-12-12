@@ -39,6 +39,8 @@ function logText(ev: LogRow): string {
       return `gave ${cap(ev.target ?? "someone")} access`;
     case "user_login_off":
       return `revoked ${cap(ev.target ?? "someone")}'s access`;
+    case "price":
+      return "changed the price per chapati";
     default:
       return ev.action;
   }
@@ -84,6 +86,7 @@ const KIND: Record<string, string> = {
   user_split_off: "c-people",
   user_login_on: "c-people",
   user_login_off: "c-del",
+  price: "c-edit",
 };
 
 interface Props {

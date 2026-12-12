@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { User } from "../types";
-import { describeAdd, describeEdit } from "./logtext";
+import { describeAdd, describeEdit, describePrice } from "./logtext";
 
 const A = "id-a";
 const B = "id-b";
@@ -103,5 +103,11 @@ describe("describeEdit", () => {
 
   it("does not invent a rate change from float noise", () => {
     expect(describeEdit(add({ rate: 0.1 + 0.2 }), add({ rate: 0.3 }), users)).toBe("no change");
+  });
+});
+
+describe("describePrice", () => {
+  it("names the old and new price", () => {
+    expect(describePrice(0.5, 0.6)).toBe("$0.50 → $0.60");
   });
 });

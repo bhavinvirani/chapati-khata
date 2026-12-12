@@ -53,7 +53,7 @@ describe("canDelete", () => {
 });
 
 describe("canDeletePerson", () => {
-  // This is the composition PeopleSheet got wrong once: the delete path
+  // This is the composition SettingsSheet got wrong once: the delete path
   // checked only canDelete and missed the login guardrails entirely. These
   // cases pin down that both are enforced together, not just each alone.
 

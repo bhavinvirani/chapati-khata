@@ -76,3 +76,8 @@ export function describeEdit(before: AddLike, after: AddLike, users: User[]): st
 
   return parts.length > 0 ? parts.join(" · ") : "no change";
 }
+
+/** A price change, at the moment it was made: "$0.50 → $0.60". */
+export function describePrice(before: number, after: number): string {
+  return `${money(before)} → ${money(after)}`;
+}

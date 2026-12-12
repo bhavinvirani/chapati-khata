@@ -3,7 +3,6 @@ import type { Entry, User, Week } from "../types";
 import type { Alloc, ShareInput } from "../lib/split";
 import { buildShares, remaining } from "../lib/split";
 import { splitMembers } from "../lib/people";
-import { DEFAULT_PRICE } from "../config";
 import { dayLabel, money, parseQty, sanitizeQty, todayStr, weekIdOf } from "../lib/util";
 import { IcPlus } from "./icons";
 import { SplitEditor } from "./SplitEditor";
@@ -12,6 +11,8 @@ interface Props {
   entries: Entry[];
   weeks: Week[];
   users: User[];
+  /** The group's current price: what a bare count costs, whatever the date. */
+  price: number;
   busy: boolean;
   onAdd: (
     input: { qty: number; rate: number; otherQty: number; note: string; shares: ShareInput[] },
@@ -19,7 +20,7 @@ interface Props {
   ) => Promise<boolean>;
 }
 
-export function AddForm({ entries, weeks, users, busy, onAdd }: Props) {
+export function AddForm({ entries, weeks, users, price, busy, onAdd }: Props) {
   const [qtyRaw, setQtyRaw] = useState("");
   const [noteRaw, setNoteRaw] = useState("");
   const [addErr, setAddErr] = useState("");
@@ -33,7 +34,7 @@ export function AddForm({ entries, weeks, users, busy, onAdd }: Props) {
 
   const isToday = selectedDate === today;
   const members = useMemo(() => splitMembers(users), [users]);
-  const parsed = useMemo(() => parseQty(qtyRaw), [qtyRaw]);
+  const parsed = useMemo(() => parseQty(qtyRaw, price), [qtyRaw, price]);
   const total = parsed?.qty ?? 0;
 
   const { weekPaid, dayAdds } = useMemo(() => {
@@ -208,15 +209,14 @@ export function AddForm({ entries, weeks, users, busy, onAdd }: Props) {
         aria-label="Optional note"
       />
       {addErr && <div className="add-err">{addErr}</div>}
-      {!addErr &&
-        (dayAdds.length > 0 ? (
-          <div className="add-hint">
-            {isToday ? "Today" : dayLabel(selectedDate)} so far &middot; <b>{dayQty}</b> chapati
-            {dayQty !== 1 ? "s" : ""} &middot; {money(dayAmount)}
-          </div>
-        ) : (
-          <div className="add-rate">{money(parsed?.price ?? DEFAULT_PRICE)} per chapati</div>
-        ))}
+      {!addErr && dayAdds.length > 0 && (
+        <div className="add-hint">
+          {isToday ? "Today" : dayLabel(selectedDate)} so far &middot; <b>{dayQty}</b> chapati
+          {dayQty !== 1 ? "s" : ""} &middot; {money(dayAmount)}
+        </div>
+      )}
+      {/* Always on screen, so nobody adds at a price they have not seen. */}
+      <div className="add-rate">{money(parsed?.price ?? price)} per chapati</div>
     </section>
   );
 }

@@ -2,18 +2,74 @@ import { useState } from "react";
 import type { User } from "../types";
 import { canDeletePerson, canRevokeLogin, sortPeople } from "../lib/people";
 import * as db from "../lib/db";
-import { cap, normalizeName } from "../lib/util";
+import { cap, money, normalizeName, parsePrice, priceText, sanitizePrice } from "../lib/util";
+import { CURRENCY } from "../config";
 import { IcBell, IcBellOff, IcRefresh, IcTrash, IcX } from "./icons";
 
 interface Props {
   users: User[];
+  /** The group's current price per chapati. */
+  price: number;
   actor: string;
   busy: boolean;
   onClose: () => void;
   onChanged: () => Promise<void> | void;
   onError: (message: string) => void;
+  onNotice: (message: string) => void;
   deviceId: string;
   notify: NotifyControls;
+}
+
+/**
+ * The group's price per chapati. Remounted (keyed on `price`) whenever the
+ * saved price changes, including from another phone, so the box never shows a
+ * stale price as if it were current.
+ */
+function PriceRow({
+  price,
+  disabled,
+  onSave,
+}: {
+  price: number;
+  disabled: boolean;
+  onSave: (next: number) => Promise<void>;
+}) {
+  const [raw, setRaw] = useState(priceText(price));
+  const next = parsePrice(raw);
+  const canSave = !disabled && next !== null && next !== price;
+
+  return (
+    <div className="set-price">
+      <label className="fld-l" htmlFor="set-price-in">
+        Price per chapati ({CURRENCY})
+      </label>
+      <div className="add-row">
+        <input
+          id="set-price-in"
+          className="in"
+          inputMode="decimal"
+          autoComplete="off"
+          value={raw}
+          disabled={disabled}
+          onChange={(e) => setRaw(sanitizePrice(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && canSave) onSave(next);
+          }}
+        />
+        <button className="btn btn-solid" disabled={!canSave} onClick={() => next && onSave(next)}>
+          Save
+        </button>
+      </div>
+      {raw.trim() !== "" && next === null && (
+        <div className="set-price-err">Enter a price like 0.60</div>
+      )}
+      <div className="ppl-note">
+        New adds use this price, whatever day they are for. Entries already logged keep the price
+        they were saved at, paid weeks included. For a one-off price, type <b>50x0.75</b> in the add
+        box.
+      </div>
+    </div>
+  );
 }
 
 /** The slice of usePushNotifications this sheet renders. App owns the hook so
@@ -126,13 +182,15 @@ function EmailRow({
   );
 }
 
-export function PeopleSheet({
+export function SettingsSheet({
   users,
+  price,
   actor,
   busy,
   onClose,
   onChanged,
   onError,
+  onNotice,
   deviceId,
   notify,
 }: Props) {
@@ -145,16 +203,24 @@ export function PeopleSheet({
   const [working, setWorking] = useState(false);
   const people = sortPeople(users);
 
-  async function run(fn: () => Promise<void>) {
-    if (working) return;
+  async function run(fn: () => Promise<void>): Promise<boolean> {
+    if (working) return false;
     setWorking(true);
     try {
       await fn();
       await onChanged();
+      return true;
     } catch {
       onError("Could not save that. Check your connection.");
+      return false;
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function handlePriceSave(next: number) {
+    if (await run(() => db.setPrice(price, next, actor, deviceId))) {
+      onNotice(`Price set to ${money(next)}. New adds use it.`);
     }
   }
 
@@ -229,15 +295,18 @@ export function PeopleSheet({
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head">
-          <h3 className="sheet-t">People</h3>
+          <h3 className="sheet-t">Settings</h3>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <IcX className="ic" />
           </button>
         </div>
 
+        <PriceRow key={price} price={price} disabled={locked} onSave={handlePriceSave} />
+
         <DeviceRow notify={notify} onError={onError} />
 
         <div className="ppl-legend">
+          <span className="ppl-legend-t">People</span>
           <span>In split</span>
           <span>Can log in</span>
         </div>

@@ -86,6 +86,15 @@ create table if not exists public.logs (
 );
 create index if not exists logs_ts_idx on public.logs(ts desc);
 
+-- The group's price per chapati, set from the app's Settings sheet. Holds at
+-- most one row (the boolean key must be true). Empty until someone saves a
+-- price; until then the app uses DEFAULT_PRICE from src/config.ts.
+create table if not exists public.settings (
+  id         boolean       primary key default true check (id),
+  price      numeric(10,4) not null check (price > 0), -- same type as entries.rate
+  updated_at timestamptz   not null default now()
+);
+
 -- ── Light gate: only an authenticated session (incl. anonymous sign-in) may
 -- read or write. A bare anon key with no session is rejected. This keeps out
 -- random internet scanners; it is not fortress-grade, by design. ──
@@ -94,6 +103,7 @@ alter table public.entries      enable row level security;
 alter table public.logs         enable row level security;
 alter table public.users        enable row level security;
 alter table public.entry_shares enable row level security;
+alter table public.settings     enable row level security;
 
 drop policy if exists "authed all - weeks"        on public.weeks;
 drop policy if exists "authed all - entries"      on public.entries;
@@ -101,6 +111,7 @@ drop policy if exists "authed all - logs"         on public.logs;
 drop policy if exists "authed all - users"        on public.users;
 drop policy if exists "authed all - entry_shares" on public.entry_shares;
 drop policy if exists "authed all - settlements"  on public.settlements;
+drop policy if exists "authed all - settings"     on public.settings;
 
 create policy "authed all - weeks"        on public.weeks        for all to authenticated using (true) with check (true);
 create policy "authed all - entries"      on public.entries      for all to authenticated using (true) with check (true);
@@ -108,12 +119,14 @@ create policy "authed all - logs"         on public.logs         for all to auth
 create policy "authed all - users"        on public.users        for all to authenticated using (true) with check (true);
 create policy "authed all - entry_shares" on public.entry_shares for all to authenticated using (true) with check (true);
 create policy "authed all - settlements"  on public.settlements for all to authenticated using (true) with check (true);
+create policy "authed all - settings"     on public.settings     for all to authenticated using (true) with check (true);
 
 -- RLS policies only take effect once the role also holds the table-level
 -- grant; without this, queries fail with "permission denied for table ...".
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.weeks, public.entries, public.logs,
   public.users, public.entry_shares, public.settlements to authenticated;
+grant select, insert, update on public.settings to authenticated;
 
 -- The gate's edge function reads this table with the service-role key, before
 -- any session exists for RLS to authorise against. This project revoked the
@@ -392,5 +405,11 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'settlements'
   ) then
     alter publication supabase_realtime add table public.settlements;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'settings'
+  ) then
+    alter publication supabase_realtime add table public.settings;
   end if;
 end $$;

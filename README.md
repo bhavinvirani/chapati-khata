@@ -13,6 +13,7 @@ permanent and portable.
 - **Push to Splitwise** _(optional)_ - once a week (or several settled together) is paid, push one matching expense straight to your real Splitwise group instead of typing it in by hand.
 - **Auditable** - every add, edit, delete, payment, people change, and Splitwise push/removal is recorded in an append-only log.
 - **Flexible dates** - add entries for today or any past date you missed.
+- **Price set in the app** - when the seller changes the price, change it in Settings and every phone uses it for new adds. Entries already logged keep the price they were saved at.
 - **Custom pricing** - enter `50x0.75` for 50 chapatis at 0.75 each.
 - **Yours** - export the whole thing to JSON anytime; the database is your account.
 
@@ -38,10 +39,10 @@ permanent and portable.
    while still keeping random internet traffic out.
 3. **Create the tables.** Open **SQL Editor > New query**, paste the entire
    contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**.
-   You should see "Success. No rows returned." This creates all seven tables
-   (`weeks`, `entries`, `entry_shares`, `users`, `settlements`,
-   `rate_limit_attempts`, `logs`), their access rules, and realtime
-   publication in one shot.
+   You should see "Success. No rows returned." This creates all nine tables
+   (`weeks`, `entries`, `entry_shares`, `users`, `settlements`, `settings`,
+   `rate_limit_attempts`, `logs`, `push_subscriptions`), their access rules,
+   and realtime publication in one shot.
 4. **Tell the migration history it's already applied.** This repo tracks schema
    changes as numbered files under [`supabase/migrations/`](supabase/migrations/),
    and step 5's automated deploy runs them on every push. Since you just created
@@ -51,7 +52,8 @@ permanent and portable.
    supabase link --project-ref <your-project-ref>
    supabase migration repair --status applied \
      20260725195338 20260726003110 20260726080036 \
-     20260726120000 20260726130000 20260726140000 20260727010000
+     20260726120000 20260726130000 20260726140000 20260727010000 \
+     20260817120000 20260818020000 20260818030000 20261211120000
    ```
    (Your project ref is the subdomain in your project URL, e.g. `abcd1234` from
    `https://abcd1234.supabase.co`.) Any _new_ migration added after this point
@@ -95,7 +97,7 @@ npm run dev
 ```
 
 Open the URL it prints (usually `http://localhost:5173`). You'll be the only
-person in the group at first — the People sheet (the icon next to the app
+person in the group at first — the Settings sheet (the gear icon next to the app
 name) starts empty, so add yourself and anyone else before adding entries.
 Type your name and the access code to enter, add a few chapatis, and confirm
 it works. Open the same URL in a second browser/phone - changes should appear
@@ -106,16 +108,23 @@ live in both.
 ## Step 3 - Set your group's names, split, and price
 
 Who can sign in, and who's offered when splitting an entry, both live in the
-`users` table, managed from the **People** sheet inside the app - no file to
+`users` table, managed from the **Settings** sheet inside the app - no file to
 edit, no redeploy needed. Add or remove someone, or toggle either switch, and
 it takes effect right away. The two switches are independent: someone can be
 in the split but unable to sign in (they eat, someone else logs it), or able
 to sign in but out of the split (on a break).
 
-Price and currency symbol live in [`src/config.ts`](src/config.ts):
+The price per chapati is set in the app: open **Settings** (the gear icon) and
+change **Price per chapati**. Every phone picks it up right away. Only adds
+made after the change use it, whatever day they're for; entries already logged
+keep the price they were saved at, paid weeks included. Each change shows up in
+the log.
+
+Until someone sets a price there, the app uses the starting price in
+[`src/config.ts`](src/config.ts), next to the currency symbol:
 
 ```ts
-export const DEFAULT_PRICE = 0.5; // per chapati
+export const DEFAULT_PRICE = 0.5; // starting price per chapati
 export const CURRENCY = "$";
 ```
 
@@ -128,8 +137,7 @@ README are what those commands do.
 
 Names are matched case-insensitively.
 
-**Price tip:** the default price applies to every entry. If one day had a
-different rate, type it in the add box as `count x price`, e.g. `50x0.75`
+**Price tip:** for a one-off rate, type it in the add box as `count x price`, e.g. `50x0.75`
 (fifty chapatis at 0.75 each). A day may hold several adds, and each add
 stores its own rate, so mixed prices on the same day add up correctly.
 
@@ -213,7 +221,7 @@ want it; everything else works the same without it.
    ```
    or via the dashboard: **Edge Functions > splitwise > Secrets**, or
    `npm run config`, which validates the group id before setting it.
-4. **Link each person.** In the People sheet, each row gets a Splitwise
+4. **Link each person.** In the Settings sheet, each row gets a Splitwise
    email field - type the email that person uses on Splitwise and it checks
    against the live group and shows Linked/Not linked. Someone must be
    linked before their share can be included in a push.
@@ -280,7 +288,7 @@ desktop have no such requirement.
 2. **Deploy.** Push to `main`. The workflow applies the migration, deploys the
    `notify` function, and rebuilds the site with the public key baked in.
 3. **Turn it on, per device.** Open the app and use the "Get told when
-   something changes" card, or the switch at the top of the People sheet.
+   something changes" card, or the switch in the Settings sheet.
 
 If step 1 reports that it could not install the database hook, it names what to
 run — usually `supabase login` or `supabase link` — and then offers to print
@@ -347,7 +355,7 @@ select cron.unschedule('khata-daily-reminder');
   The trigger then finds nothing and stays quiet. Nothing else changes, and no
   ledger write is ever affected either way - a broken or absent notification
   setup can never stop someone logging chapatis.
-- **Turning it off for yourself**: the switch in the People sheet, or your
+- **Turning it off for yourself**: the switch in the Settings sheet, or your
   phone's own notification settings for the app.
 - **Signing out unsubscribes that device**, so handing your phone to someone
   else doesn't leave them getting your notifications.
@@ -373,10 +381,11 @@ The job runs daily on its own. Trigger it manually from the **Actions** tab to t
 ## Backups
 
 Tap the download icon in the app header any time to save a full JSON snapshot
-(weeks, users, entries - including paid ones - and the complete log). Keep
+(weeks, users, entries - including paid ones - the current price, and the
+complete log). Keep
 one now and then; it's your data. The snapshot doesn't include Splitwise
 push status or linked emails, since those are recoverable from Splitwise and
-the People sheet respectively rather than being the source of truth for
+the Settings sheet respectively rather than being the source of truth for
 anything.
 
 ---
@@ -410,7 +419,7 @@ anything.
 ```
 scripts/config.mjs        # interactive setup + config editor
 src/
-  config.ts               # price, currency, Splitwise currency/category
+  config.ts               # starting price, currency, Splitwise currency/category
   types.ts                # shared TypeScript types
   hooks/
     useAuth.ts            # sign-in / sign-out state
@@ -442,7 +451,7 @@ src/
     SplitwiseControl.tsx    # the push/pushed/retry control, shared by WeekCard and PaidHistory
     SettleSummary.tsx       # per-person breakdown shown before marking paid
     PushSummary.tsx         # same breakdown + payer picker shown before pushing
-    PeopleSheet.tsx         # add/remove people, split/login switches, Splitwise email
+    SettingsSheet.tsx       # price, notifications, people (split/login switches, Splitwise email)
     EditSheet.tsx           # edit / delete a day
     StatsSheet.tsx          # lifetime stats
     LogView.tsx             # change history with pagination
